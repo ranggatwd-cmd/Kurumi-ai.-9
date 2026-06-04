@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Kurumi Tokisaki - Yandere Assistant</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0f0f11; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+        .kurumi-live { margin-bottom: -20px; z-index: 10; pointer-events: none; }
+        .kurumi-live img { width: 140px; animation: mengapung 3s ease-in-out infinite; }
+        @keyframes mengapung { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .chat-container { width: 100%; max-width: 420px; height: 550px; background: #16161a; border-radius: 15px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.7); border: 2px solid #8b0000; }
+        .chat-header { background: #8b0000; padding: 15px; display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: bold; }
+        .chat-header img { width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; }
+        .chat-box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: radial-gradient(circle, #201111 0%, #16161a 100%); }
+        .message { max-width: 75%; padding: 12px 16px; border-radius: 14px; font-size: 0.95em; line-height: 1.5; white-space: pre-line; }
+        .user { background: #b32424; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .bot { background: #26262b; align-self: flex-start; border-bottom-left-radius: 2px; border-left: 4px solid #8b0000; }
+        .input-area { display: flex; padding: 15px; background: #1a1a1f; gap: 10px; }
+        input { flex: 1; padding: 12px; border: 1px solid #3a3a42; border-radius: 8px; background: #26262b; color: #fff; outline: none; }
+        button { background: #8b0000; border: none; color: white; padding: 0 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="kurumi-live">
+    <img src="https://giphy.com" alt="Kurumi">
+</div>
+
+<div class="chat-container">
+    <div class="chat-header">
+        <img src="https://pinimg.com" alt="Kurumi">
+        <span>Kurumi Tokisaki</span>
+    </div>
+    <div class="chat-box" id="chatBox">
+        <div class="message bot">
+            <span style="display: block; font-size: 0.75em; color: #ff4d4d; font-weight: bold;">Kurumi:</span>
+            Ara ara~ Shido-san. Akhirnya Anda datang menemui saya... *ufufu*~
+        </div>
+    </div>
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="Bicaralah pada Kurumi...">
+        <button id="sendBtn">Kirim</button>
+    </div>
+</div>
+
+<script>
+    let historyChat = [];
+
+    async function handleSend() {
+        const inputElement = document.getElementById('userInput');
+        const message = inputElement.value.trim();
+        if (!message) return;
+
+        appendMessage(message, 'user');
+        inputElement.value = '';
+        
+        historyChat.push({ role: "user", parts: [{ text: message }] });
+        const typingId = appendMessage("Kurumi sedang merespon... 👁️", 'bot');
+
+        const url = "/api/chat";
+
+        try {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ historyChat: historyChat })
+            });
+
+            const data = await response.json();
+            const typingNode = document.getElementById(typingId);
+            if (typingNode) typingNode.remove();
+
+            if (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0]) {
+                const botReply = data.candidates[0].content.parts[0].text;
+                historyChat.push({ role: "model", parts: [{ text: botReply }] });
+                appendMessage(botReply, 'bot');
+            } else if (data.error) {
+                appendMessage("Respon API Bermasalah: " + (data.error.message || data.error), 'bot');
+            } else {
+                appendMessage("Kurumi terdiam, data kosong...", 'bot');
+            }
+        } catch (error) {
+            const typingNode = document.getElementById(typingId);
+            if (typingNode) typingNode.remove();
+            appendMessage("Gagal memproses pesan: " + error.message, 'bot');
+        }
+    }
+
+    function appendMessage(text, sender) {
+        const chatBox = document.getElementById('chatBox');
+        const messageDiv = document.createElement('div');
+        const uniqueId = 'msg-' + Date.now() + Math.random().toString(36).substr(2, 5);
+        messageDiv.id = uniqueId;
+        messageDiv.classList.add('message', sender);
+        messageDiv.innerHTML = sender === 'bot' ? `<span style="display: block; font-size: 0.75em; color: #ff4d4d; font-weight: bold; margin-bottom: 4px;">Kurumi:</span>${text}` : text;
+        chatBox.appendChild(messageDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return uniqueId;
+    }
+
+    document.getElementById('sendBtn').addEventListener('click', handleSend);
+    document.getElementById('userInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') handleSend(); });
+</script>
+</body>
+</html>
